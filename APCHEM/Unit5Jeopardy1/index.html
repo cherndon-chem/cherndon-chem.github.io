@@ -31,7 +31,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .rules{text-align:left;margin:0 auto 20px;padding:14px 18px 14px 36px;background:rgba(0,0,0,.28);border-radius:4px;max-width:520px}
 .rules li{margin:4px 0}
 label{display:block;font-weight:700;margin-bottom:6px}
-input[type=text]{width:100%;max-width:420px;padding:12px;border:2px solid #000;border-radius:4px;background:#fff;color:#000;font:16px "Roboto Condensed",Arial,sans-serif;margin:0 auto 20px;display:block}
+input[type=text]{width:100%;max-width:420px;padding:12px;border:2px solid #000;border-radius:4px;background:#fff;color:#000;font:16px "Roboto Condensed",Arial,sans-serif;margin:0 auto 6px;display:block}
+.err{min-height:1.5em;margin:0 0 12px;color:#ffd0cc;font-weight:700}
 .go{font-family:Anton,Impact,sans-serif;font-size:22px;letter-spacing:1px;background:var(--gold);color:#000;border:3px solid #000;border-radius:4px;padding:10px 34px;box-shadow:4px 4px 0 #000}
 .go:hover{background:#ffd95c}
 .go:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #000}
@@ -85,6 +86,11 @@ table.r td+td,table.r th+th{text-align:right}
 <main id="app"></main>
 <script>
 {
+/* ===== TEACHER SETUP =====
+   Paste your Google Form's pre-filled link between the quotes below.
+   In the pre-filled form, type GROUP, SCORE, CORRECT and MISSED as the four answers.
+   Leave it empty ("") to turn off sending results. */
+var FORM_LINK="https://docs.google.com/forms/d/e/1FAIpQLScGshudqv3wiwiPzl37SGTlmWsDroj6FMI_xcwFUExhjFQU8w/viewform?usp=pp_url&entry.1751257450=GROUP&entry.2055623561=SCORE&entry.1272709505=CORRECT&entry.543999192=MISSED";
 var MAX_MISS=5; // a group can miss 5; the 6th miss ends the game
 var CATS=[
 {n:"5.1 Reaction Rates",q:[
@@ -122,9 +128,12 @@ function startScreen(){
  fresh();
  app.innerHTML='<div class="stage screen"><h1>Kinetics<br>Jeopardy!</h1><p class="sub">AP Chemistry · Units 5.1–5.4</p>'+
  '<ul class="rules"><li>Pick a category and a dollar value. Bigger values are harder questions.</li><li>Talk it through with your group, then choose one of four answers.</li><li>Your group gets '+MAX_MISS+' misses (the gold lights). Miss one more and the game ends.</li><li>Clear the board for a possible $6,000.</li></ul>'+
- '<label for="nm">Lab group name or members</label><input type="text" id="nm" maxlength="60" autocomplete="off">'+
+ '<label for="nm">Lab group name or members</label><input type="text" id="nm" maxlength="60" autocomplete="off" required><p id="nmerr" class="err" role="alert"></p>'+
  '<button class="go" id="go">Let’s play!</button></div>';
- document.getElementById("go").onclick=function(){S.name=document.getElementById("nm").value.trim();board()};
+ document.getElementById("go").onclick=function(){
+  var v=document.getElementById("nm").value.trim();
+  if(!v){document.getElementById("nmerr").textContent="Type your lab group name or members first.";document.getElementById("nm").focus();return}
+  S.name=v;board()};
 }
 function pods(){
  var lights="";for(var i=0;i<MAX_MISS;i++)lights+='<i class="'+(i<S.miss?"off":"")+'"></i>';
@@ -171,8 +180,22 @@ function results(){
  '<div class="big">'+money(S.score)+'</div><p>out of $6,000</p><p class="msg">'+msg+'</p>'+
  '<p>Correct: '+S.ok+' · Missed: '+S.miss+(left?' · Not reached: '+left:'')+'</p>'+
  '<table class="r"><tr><th>Category</th><th>Correct</th><th>Missed</th></tr>'+rows+'</table>'+
- '<p class="note">Take a screenshot of this page to turn in.</p><button class="go" id="again">Play again</button></div>';
+ '<p class="note" id="sent">'+(FORM_LINK?"Sending your score to your teacher…":"Take a screenshot of this page to turn in.")+'</p><button class="go" id="again">Play again</button></div>';
  document.getElementById("again").onclick=startScreen;
+ sendResults();
+}
+function sendResults(){
+ if(!FORM_LINK)return;
+ var note=document.getElementById("sent");
+ function fail(){note.textContent="Your score could not be sent. Take a screenshot of this page to turn in."}
+ try{
+  var u=new URL(FORM_LINK),body=new URLSearchParams(),n=0;
+  var vals={GROUP:S.name,SCORE:S.score,CORRECT:S.ok,MISSED:S.miss};
+  u.searchParams.forEach(function(v,k){var key=v.trim().toUpperCase();if(k.indexOf("entry.")===0&&vals.hasOwnProperty(key)){body.append(k,String(vals[key]));n++}});
+  if(!n)return fail();
+  fetch(u.origin+u.pathname.replace(/\/viewform.*$/,"/formResponse"),{method:"POST",mode:"no-cors",body:body})
+   .then(function(){note.textContent="Score sent to your teacher. You can also take a screenshot as a backup."},fail);
+ }catch(e){fail()}
 }
 startScreen();
 }
